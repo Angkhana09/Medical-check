@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medi-Check | ระบบตรวจสอบและป้องกันแพ้ยาซ้ำ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,700;1,700&display=swap');
+        
+        :root {
+            --lace-pink: #fdf2f8;
+            --text-main: #4b5563;
+        }
+
+        body { 
+            font-family: 'Sarabun', sans-serif; 
+            background-color: var(--lace-pink);
+            background-image: url("https://www.transparenttextures.com/patterns/p6.png");
+            color: var(--text-main);
+        }
+
+        .serif { font-family: 'Playfair Display', serif; }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(252, 231, 243, 0.5);
+        }
+
+        .pink-shadow { box-shadow: 0 10px 25px -5px rgba(236, 72, 153, 0.15); }
+
+        @keyframes scanning {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(100%); }
+            100% { transform: translateY(0); }
+        }
+        .scan-line {
+            height: 3px;
+            background: linear-gradient(to right, transparent, #ec4899, transparent);
+            animation: scanning 3s infinite ease-in-out;
+            box-shadow: 0 0 15px #ec4899;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-24">
+
+    <!-- Header & Brand -->
+    <header class="bg-white border-b border-pink-100 p-6 rounded-b-[3rem] shadow-sm text-center relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-2 bg-pink-200"></div>
+        <div class="relative z-10">
+            <h1 class="serif text-3xl text-pink-600 italic">Medi-Check</h1>
+            <p class="text-[10px] tracking-[0.2em] text-pink-400 font-bold uppercase mt-1">ระบบตรวจสอบและป้องกันแพ้ยาซ้ำ</p>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto px-6 mt-6 space-y-6">
+        
+        <!-- DISCLAIMER (คำเตือนสำคัญเพื่อคะแนน) -->
+        <div class="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-2xl shadow-sm">
+            <div class="flex items-start">
+                <i class="fas fa-exclamation-triangle text-red-500 mt-0.5 mr-3"></i>
+                <div>
+                    <h3 class="text-sm font-bold text-red-800">คำเตือน (Disclaimer)</h3>
+                    <p class="text-xs text-red-600 mt-1 leading-relaxed">
+                        แอปพลิเคชันนี้เป็นเพียง **แบบจำลองสำหรับโครงงานนักเรียน** ฐานข้อมูลยายังไม่ครอบคลุมทั้งหมด ห้ามนำไปใช้งานจริงทางการแพทย์โดยเด็ดขาด
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Home Dashboard -->
+        <div id="section-home" class="space-y-6">
+            <div class="glass-panel p-6 rounded-[2rem] pink-shadow border-t-4 border-pink-300 relative">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-bold text-pink-900 flex items-center italic">
+                        <i class="fas fa-heartbeat mr-2 text-pink-500"></i> ประวัติการแพ้ยาของคุณ
+                    </h2>
+                    <button onclick="switchSection('profile')" class="text-xs font-bold text-white bg-pink-400 px-3 py-1 rounded-full shadow-sm">จัดการ</button>
+                </div>
+                <div id="allergy-list" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="openScanner()" class="bg-white p-6 rounded-[2rem] pink-shadow border border-pink-100 flex flex-col items-center group active:scale-95 transition">
+                    <div class="w-14 h-14 bg-pink-50 rounded-full flex items-center justify-center mb-3 text-pink-400 text-xl group-hover:bg-pink-500 group-hover:text-white transition-colors">
+                        <i class="fas fa-camera"></i>
+                    </div>
+                    <span class="text-sm font-bold text-pink-900">สแกนซองยา</span>
+                </button>
+                <button onclick="switchSection('manual')" class="bg-white p-6 rounded-[2rem] pink-shadow border border-pink-100 flex flex-col items-center group active:scale-95 transition">
+                    <div class="w-14 h-14 bg-pink-50 rounded-full flex items-center justify-center mb-3 text-pink-400 text-xl group-hover:bg-pink-500 group-hover:text-white transition-colors">
+                        <i class="fas fa-keyboard"></i>
+                    </div>
+                    <span class="text-sm font-bold text-pink-900">พิมพ์ชื่อยา</span>
+                </button>
+            </div>
+
+            <div class="glass-panel p-5 rounded-[2rem]">
+                <h3 class="text-xs font-black text-pink-400 uppercase tracking-widest mb-3"><i class="fas fa-history mr-1"></i> ประวัติการตรวจสอบ</h3>
+                <div id="check-history" class="space-y-2"></div>
+            </div>
+        </div>
+
+        <!-- Section: Profile -->
+        <div id="section-profile" class="hidden space-y-6">
+            <button onclick="switchSection('home')" class="text-pink-500 font-bold bg-white px-4 py-2 rounded-full shadow-sm text-sm"><i class="fas fa-arrow-left mr-2"></i>หน้าหลัก</button>
+            <div class="glass-panel p-6 rounded-[2rem] pink-shadow">
+                <h2 class="serif text-xl text-pink-800 mb-4 italic">ระบุกลุ่มยาที่คุณแพ้</h2>
+                <div class="space-y-4">
+                    <div class="flex gap-2">
+                        <input type="text" id="allergy-input" placeholder="เช่น Penicillin..." class="flex-1 bg-white border border-pink-200 p-4 rounded-xl focus:border-pink-500 outline-none transition font-bold text-sm">
+                        <button onclick="addAllergy()" class="bg-pink-500 text-white px-6 rounded-xl font-bold shadow-md hover:bg-pink-600 transition">เพิ่ม</button>
+                    </div>
+                    <p class="text-[10px] text-pink-400">คำแนะนำ: ลองพิมพ์ "Penicillin" หรือ "Aspirin" เพื่อทดสอบระบบจำลอง</p>
+                    <div id="full-allergy-list" class="space-y-2 pt-2 border-t border-pink-100"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Manual Check -->
+        <div id="section-manual" class="hidden space-y-6">
+            <button onclick="switchSection('home')" class="text-pink-500 font-bold bg-white px-4 py-2 rounded-full shadow-sm text-sm"><i class="fas fa-arrow-left mr-2"></i>หน้าหลัก</button>
+            <div class="glass-panel p-6 rounded-[2rem] pink-shadow text-center">
+                <h2 class="serif text-xl text-pink-800 mb-2 italic">พิมพ์ชื่อสามัญทางยา (Generic Name)</h2>
+                <p class="text-[10px] text-pink-400 mb-6">พิมพ์ชื่อยาภาษาอังกฤษ เช่น Amoxicillin, Cephalexin, Paracetamol</p>
+                <input type="text" id="manual-drug-input" placeholder="ชื่อยาภาษาอังกฤษ..." class="w-full bg-white border-2 border-pink-200 p-4 rounded-xl text-lg font-bold focus:border-pink-500 outline-none text-center mb-4 text-pink-900">
+                <button onclick="triggerManualCheck()" class="w-full bg-pink-500 text-white p-4 rounded-xl font-bold shadow-lg shadow-pink-200 hover:bg-pink-600 active:scale-95 transition">ตรวจสอบความปลอดภัย <i class="fas fa-search ml-1"></i></button>
+            </div>
+        </div>
+
+        <!-- Section: Result (Dynamic Logic) -->
+        <div id="section-result" class="hidden space-y-6 pb-12">
+            <div id="result-card" class="bg-white p-8 rounded-[2.5rem] shadow-xl border-4 relative overflow-hidden transition-all duration-300">
+                <div class="relative z-10 text-center">
+                    <div id="res-emoji" class="text-7xl mb-4">❓</div>
+                    <div class="flex justify-center mb-3">
+                        <div id="res-level-tag" class="px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider shadow-sm">Analyzing...</div>
+                    </div>
+                    <h3 id="res-title" class="serif text-2xl font-bold mb-6 italic">กำลังประมวลผล</h3>
+                    
+                    <div class="text-left space-y-4 border-t-2 border-dashed border-gray-100 pt-6">
+                        <div class="bg-gray-50 p-4 rounded-2xl text-center">
+                            <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1">ผลการสแกนตัวยา</span>
+                            <p id="res-drug-name" class="font-bold text-2xl text-gray-800 tracking-tight">-</p>
+                        </div>
+                        
+                        <!-- คำอธิบายเหตุผลทางเคมี (สำคัญมากสำหรับกรรมการ) -->
+                        <div id="res-warning-box" class="p-4 rounded-2xl hidden flex flex-col items-center text-center">
+                            <i id="res-warning-icon" class="fas fa-exclamation-circle text-2xl mb-2"></i>
+                            <p id="res-warning-text" class="text-sm font-medium leading-relaxed"></p>
+                        </div>
+                    </div>
+                    
+                    <button onclick="switchSection('home')" class="mt-8 w-full bg-gray-100 text-gray-600 p-4 rounded-xl font-bold hover:bg-gray-200 transition">รับทราบและกลับหน้าหลัก</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Camera Modal (Simulated with File Upload / Demo Buttons) -->
+    <div id="camera-modal" class="fixed inset-0 bg-gray-900/95 z-50 hidden flex flex-col items-center justify-center p-6">
+        <div class="w-full max-w-sm">
+            <div class="relative aspect-[3/4] bg-black rounded-[2rem] overflow-hidden border-4 border-pink-400 shadow-2xl flex items-center justify-center">
+                <div class="text-center p-6 opacity-50">
+                    <i class="fas fa-camera text-6xl text-white mb-4"></i>
+                    <p class="text-white text-sm font-bold">โหมดจำลองกล้อง (Demo Mode)</p>
+                </div>
+                <div class="scan-line absolute top-0 left-0 w-full z-10"></div>
+                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                   <div class="w-3/4 h-1/2 border-2 border-dashed border-white/50 rounded-xl"></div>
+                </div>
+            </div>
+            
+            <div class="mt-6 space-y-3">
+                <p class="text-pink-200 text-xs text-center">วิธีที่ 1: อัปโหลดรูปภาพที่มีชื่อยาเป็นชื่อไฟล์ (เช่น amoxicillin.jpg)</p>
+                <label class="block w-full bg-pink-500 text-white p-4 rounded-xl font-bold text-center cursor-pointer shadow-lg active:scale-95 transition">
+                    <input type="file" class="hidden" accept="image/*" onchange="processOCRFromFile(this)">
+                    <i class="fas fa-upload mr-2"></i> อัปโหลดภาพซองยา
+                </label>
+                
+                <div class="flex gap-2">
+                    <button onclick="mockScan('Amoxicillin')" class="flex-1 bg-white/10 text-white p-3 rounded-xl text-xs font-bold border border-white/20 hover:bg-white/20">ทดสอบสแกน: Amoxicillin</button>
+                    <button onclick="mockScan('Paracetamol')" class="flex-1 bg-white/10 text-white p-3 rounded-xl text-xs font-bold border border-white/20 hover:bg-white/20">ทดสอบสแกน: Paracetamol</button>
+                </div>
+                
+                <button onclick="closeScanner()" class="w-full text-pink-200 font-bold p-3 mt-2">ยกเลิก</button>
+            </div>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div id="ocr-loading" class="absolute inset-0 bg-white/95 flex flex-col items-center justify-center z-[60] hidden">
+            <i class="fas fa-cog fa-spin text-5xl text-pink-400 mb-4"></i>
+            <p class="serif text-xl text-pink-800 italic font-bold">กำลังวิเคราะห์โครงสร้างเคมี...</p>
+        </div>
+    </div>
+
+    <!-- Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-pink-100 px-8 py-3 flex justify-around items-center z-40 shadow-[0_-10px_20px_rgba(0,0,0,0.05)]">
+        <button onclick="switchSection('home')" class="text-pink-400 hover:text-pink-600 flex flex-col items-center">
+            <i class="fas fa-home text-xl"></i>
+            <span class="text-[10px] font-bold mt-1">หน้าหลัก</span>
+        </button>
+        <button onclick="openScanner()" class="bg-pink-500 text-white w-14 h-14 rounded-full -mt-8 shadow-xl border-4 border-white flex items-center justify-center transition transform hover:scale-105">
+            <i class="fas fa-camera text-xl"></i>
+        </button>
+        <button onclick="switchSection('profile')" class="text-pink-400 hover:text-pink-600 flex flex-col items-center">
+            <i class="fas fa-user text-xl"></i>
+            <span class="text-[10px] font-bold mt-1">โปรไฟล์</span>
+        </button>
+    </nav>
+
+    <script>
+        // ==========================================
+        // สมองของแอป (Backend Logic & Database)
+        // ==========================================
+
+        // 1. ฐานข้อมูลกลุ่มยา (Drug Class Database)
+        const DRUG_DB = {
+            'penicillins': ['penicillin', 'amoxicillin', 'ampicillin', 'dicloxacillin', 'augmentin'],
+            'cephalosporins': ['cephalexin', 'ceftriaxone', 'cefuroxime', 'cefazolin'],
+            'nsaids': ['aspirin', 'ibuprofen', 'naproxen', 'diclofenac', 'mefenamic'],
+            'safe_baseline': ['paracetamol', 'vitamin c', 'loratadine', 'cetirizine'] // ยาพื้นฐานที่มักไม่แพ้ข้ามกลุ่ม
+        };
+
+        // 2. กฎการแพ้ข้ามกลุ่ม (Cross-Reactivity Rules)
+        const CROSS_RULES = {
+            'penicillins': {
+                'penicillins': { 
+                    level: 1, 
+                    title: 'อันตรายสูงสุด (Direct Allergy)', 
+                    msg: 'ยานี้คือยาในกลุ่ม Penicillin ซึ่งตรงกับประวัติการแพ้ของคุณ ห้ามรับประทานเด็ดขาด อาจเกิดภาวะ Anaphylaxis' 
+                },
+                'cephalosporins': { 
+                    level: 2, 
+                    title: 'เสี่ยงแพ้ข้ามกลุ่ม (Cross-Reactivity)', 
+                    msg: 'ยานี้อยู่ในกลุ่ม Cephalosporins ซึ่งมีโครงสร้าง Beta-lactam ring คล้าย Penicillin ที่คุณแพ้ มีโอกาสแพ้ข้ามกลุ่ม 3-10% ควรปรึกษาแพทย์' 
+                }
+            },
+            'nsaids': {
+                'nsaids': { 
+                    level: 1, 
+                    title: 'กลุ่มยาต้านการอักเสบ (NSAIDs)', 
+                    msg: 'คุณมีประวัติแพ้ยากลุ่ม NSAIDs ยาตัวนี้อยู่ในกลุ่มเดียวกัน ห้ามรับประทาน' 
+                }
+            }
+        };
+
+        // 3. จัดการ State และ LocalStorage
+        let state = {
+            // ตั้งค่าเริ่มต้นเป็น Penicillin เพื่อให้กรรมการทดสอบได้ทันที
+            allergies: JSON.parse(localStorage.getItem('mc_allergies')) || ["Penicillin"],
+            history: JSON.parse(localStorage.getItem('mc_history')) || []
+        };
+
+        function saveState() {
+            localStorage.setItem('mc_allergies', JSON.stringify(state.allergies));
+            localStorage.setItem('mc_history', JSON.stringify(state.history));
+        }
+
+        // ==========================================
+        // ฟังก์ชันค้นหาและประมวลผล (Core Logic Engine)
+        // ==========================================
+
+        function findDrugGroup(drugName) {
+            const name = drugName.toLowerCase().trim();
+            for (let group in DRUG_DB) {
+                if (DRUG_DB[group].some(d => name.includes(d))) return group;
+            }
+            return 'unknown';
+        }
+
+        function analyzeDrugSafety(scannedDrug) {
+            const scannedGroup = findDrugGroup(scannedDrug);
+            let finalLevel = 5; // เริ่มต้นที่ปลอดภัยสุด
+            let finalMsg = "ไม่พบประวัติการแพ้ยานี้ในระบบของคุณ สามารถรับประทานได้ (แต่หากมีอาการผิดปกติให้หยุดยาทันที)";
+            let finalTitle = "ปลอดภัย (Safe)";
+
+            // ถ้าไม่รู้จักยาในฐานข้อมูล
+            if (scannedGroup === 'unknown') {
+                return {
+                    level: 4,
+                    title: "ไม่พบในฐานข้อมูล (Caution)",
+                    msg: "ระบบไม่พบข้อมูลยาชื่อนี้ในฐานข้อมูลเบื้องต้น โปรดตรวจสอบตัวสะกดภาษาอังกฤษ หรือปรึกษาเภสัชกรก่อนใช้ยา"
+                };
+            }
+
+            // นำยาที่สแกน ไปเทียบกับประวัติยาที่แพ้ (Loop เช็คทีละตัว)
+            for (let myAllergy of state.allergies) {
+                const allergyGroup = findDrugGroup(myAllergy);
+                
+                // ถ้ายาที่แพ้ หรือ ยาที่สแกน ไม่พบในฐานข้อมูล ข้ามไป
+                if (allergyGroup === 'unknown') continue;
+
+                // ตรวจสอบจากกฎ Cross-Reactivity
+                if (CROSS_RULES[allergyGroup] && CROSS_RULES[allergyGroup][scannedGroup]) {
+                    const rule = CROSS_RULES[allergyGroup][scannedGroup];
+                    // ถ้าเจออันตรายระดับสูงกว่า ให้ยึดระดับนั้น (Level 1 ร้ายแรงสุด)
+                    if (rule.level < finalLevel) {
+                        finalLevel = rule.level;
+                        finalMsg = rule.msg;
+                        finalTitle = rule.title;
+                    }
+                }
+            }
+
+            return { level: finalLevel, title: finalTitle, msg: finalMsg };
+        }
+
+        function triggerCheck(drugName) {
+            if (!drugName || drugName.trim() === '') {
+                alert('กรุณาระบุชื่อยา');
+                return;
+            }
+
+            // วิเคราะห์
+            const result = analyzeDrugSafety(drugName);
+            
+            // แสดงผล
+            displayResultScreen(drugName, result.level, result.title, result.msg);
+        }
+
+        // ==========================================
+        // การจัดการหน้าจอ (UI/UX Controllers)
+        // ==========================================
+
+        function switchSection(id) {
+            ['home', 'profile', 'manual', 'result'].forEach(s => {
+                document.getElementById(`section-${s}`).classList.add('hidden');
+            });
+            document.getElementById(`section-${id}`).classList.remove('hidden');
+            if (id === 'home') renderHome();
+            if (id === 'profile') renderProfile();
+            window.scrollTo(0,0);
+        }
+
+        function renderHome() {
+            const list = document.getElementById('allergy-list');
+            list.innerHTML = state.allergies.map(a => `
+                <div class="bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-xs font-bold border border-red-200 shadow-sm">
+                    <i class="fas fa-ban mr-1 opacity-70"></i> ${a}
+                </div>
+            `).join('') || '<p class="text-pink-300 text-xs italic">ยังไม่มีประวัติการแพ้ยา</p>';
+
+            const hist = document.getElementById('check-history');
+            hist.innerHTML = state.history.slice(0, 5).map(h => {
+                const colors = {1: 'text-red-600', 2: 'text-orange-500', 4: 'text-yellow-600', 5: 'text-green-600'};
+                return `
+                <div class="bg-white p-3 rounded-xl flex items-center space-x-3 border border-gray-100 shadow-sm">
+                    <div class="text-2xl">${getEmoji(h.level)}</div>
+                    <div class="flex-1">
+                        <p class="font-bold text-gray-800 text-sm">${h.name}</p>
+                        <p class="text-[9px] text-gray-400">${h.time}</p>
+                    </div>
+                    <div class="font-black text-[10px] ${colors[h.level] || 'text-gray-500'}">LVL ${h.level}</div>
+                </div>
+                `
+            }).join('') || '<div class="text-center py-4 text-gray-400 text-xs">ไม่มีประวัติ</div>';
+        }
+
+        function renderProfile() {
+            const list = document.getElementById('full-allergy-list');
+            list.innerHTML = state.allergies.map((a, i) => `
+                <div class="flex justify-between items-center p-3 bg-white rounded-xl border border-pink-100 shadow-sm">
+                    <span class="font-bold text-gray-700">${a}</span>
+                    <button onclick="removeAllergy(${i})" class="text-red-400 p-2 hover:text-red-600">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addAllergy() {
+            const input = document.getElementById('allergy-input');
+            const val = input.value.trim();
+            if (val) {
+                state.allergies.push(val);
+                saveState();
+                input.value = '';
+                renderProfile();
+            }
+        }
+
+        function removeAllergy(index) {
+            state.allergies.splice(index, 1);
+            saveState();
+            renderProfile();
+        }
+
+        function triggerManualCheck() {
+            const input = document.getElementById('manual-drug-input');
+            triggerCheck(input.value);
+            input.value = ''; // clear input
+        }
+
+        // ==========================================
+        // การจำลอง OCR และสแกน
+        // ==========================================
+
+        function openScanner() { document.getElementById('camera-modal').classList.remove('hidden'); }
+        function closeScanner() { document.getElementById('camera-modal').classList.add('hidden'); }
+
+        // จำลองการอ่านชื่อไฟล์แทนการทำ OCR จริง (ตามคำแนะนำของกรรมการ)
+        function processOCRFromFile(input) {
+            if (input.files && input.files[0]) {
+                // ดึงชื่อไฟล์มาตัดนามสกุลออก เช่น amoxicillin.jpg -> amoxicillin
+                let fileName = input.files[0].name.split('.')[0];
+                
+                const loader = document.getElementById('ocr-loading');
+                loader.classList.remove('hidden');
+
+                // จำลองดีเลย์ให้เหมือน AI กำลังคิด
+                setTimeout(() => {
+                    loader.classList.add('hidden');
+                    closeScanner();
+                    triggerCheck(fileName);
+                    input.value = ''; // รีเซ็ต input
+                }, 1500);
+            }
+        }
+
+        // ปุ่มสแกนด่วนสำหรับพรีเซนต์งานให้กรรมการดู
+        function mockScan(drugName) {
+            const loader = document.getElementById('ocr-loading');
+            loader.classList.remove('hidden');
+            setTimeout(() => {
+                loader.classList.add('hidden');
+                closeScanner();
+                triggerCheck(drugName);
+            }, 1000);
+        }
+
+        // ==========================================
+        // หน้าจอแสดงผลลัพธ์ (Dynamic Result Screen)
+        // ==========================================
+
+        function displayResultScreen(name, level, titleText, msg) {
+            const card = document.getElementById('result-card');
+            const emoji = document.getElementById('res-emoji');
+            const levelTag = document.getElementById('res-level-tag');
+            const title = document.getElementById('res-title');
+            const warnBox = document.getElementById('res-warning-box');
+            const warnText = document.getElementById('res-warning-text');
+            const warnIcon = document.getElementById('res-warning-icon');
+            
+            document.getElementById('res-drug-name').innerText = name.toUpperCase();
+            
+            // ตั้งค่า UI ตามระดับความปลอดภัย (Dynamic Styling)
+            const configs = {
+                1: { emoji: '☠️', color: '#dc2626', bg: '#fef2f2', border: '#f87171', tag: 'LEVEL 1: DANGER' }, // สีแดง
+                2: { emoji: '⚠️', color: '#ea580c', bg: '#fff7ed', border: '#fb923c', tag: 'LEVEL 2: WARNING' }, // สีส้ม
+                4: { emoji: '🔍', color: '#ca8a04', bg: '#fefce8', border: '#facc15', tag: 'LEVEL 4: UNKNOWN' }, // สีเหลือง
+                5: { emoji: '✅', color: '#16a34a', bg: '#f0fdf4', border: '#4ade80', tag: 'LEVEL 5: SAFE' }      // สีเขียว
+            };
+
+            const config = configs[level] || configs[4];
+            
+            emoji.innerText = config.emoji;
+            title.innerText = titleText;
+            title.style.color = config.color;
+            
+            levelTag.innerText = config.tag;
+            levelTag.style.backgroundColor = config.color;
+            levelTag.style.color = 'white';
+            
+            card.style.borderColor = config.border;
+            card.style.backgroundColor = 'white';
+
+            // แสดงกล่องข้อความอธิบายเหตุผล (สำคัญต่อคะแนนการทำงาน)
+            warnBox.classList.remove('hidden');
+            warnBox.style.backgroundColor = config.bg;
+            warnText.innerText = msg;
+            warnText.style.color = config.color;
+            warnIcon.style.color = config.color;
+
+            // เพิ่มประวัติ
+            state.history.unshift({
+                name: name.toUpperCase(),
+                level: level,
+                time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+            });
+            saveState();
+
+            switchSection('result');
+        }
+
+        function getEmoji(level) {
+            return { 1: '☠️', 2: '⚠️', 4: '🔍', 5: '✅' }[level] || '❓';
+        }
+
+        // เริ่มต้นแอป
+        renderHome();
+    </script>
+</body>
+</html>
